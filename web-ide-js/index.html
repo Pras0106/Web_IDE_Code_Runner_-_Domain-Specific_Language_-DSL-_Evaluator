@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Web IDE · Code Runner &amp; Racket DSL Evaluator</title>
+  </head>
+  <body class="bg-ide-bg text-zinc-200 antialiased overflow-hidden select-none">
+    <div id="app" class="h-screen w-screen flex flex-col">
+      <!-- Top Bar -->
+      <header class="h-12 shrink-0 bg-ide-header border-b border-ide-border px-3 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="flex items-center gap-2">
+            <div class="w-6 h-6 rounded bg-ide-accent flex items-center justify-center text-xs font-bold text-white shadow">
+              λ
+            </div>
+            <span class="font-semibold text-sm tracking-tight text-white whitespace-nowrap">
+              Web IDE &amp; DSL Studio
+            </span>
+          </div>
+
+          <div class="h-5 w-px bg-ide-border"></div>
+
+          <label class="flex items-center gap-2 text-xs text-zinc-400">
+            <span>Language</span>
+            <select
+              id="lang-select"
+              class="bg-ide-bg border border-ide-border rounded px-2 py-1 text-xs text-zinc-100 focus:outline-none focus:border-ide-accent"
+            >
+              <option value="dsl">DSL Rule (Racket)</option>
+              <option value="python">Python</option>
+              <option value="javascript">JavaScript (Node)</option>
+              <option value="bash">Bash</option>
+              <option value="go">Go</option>
+            </select>
+          </label>
+
+          <label class="hidden sm:flex items-center gap-2 text-xs text-zinc-400">
+            <span>Timeout</span>
+            <select
+              id="timeout-select"
+              class="bg-ide-bg border border-ide-border rounded px-2 py-1 text-xs text-zinc-100 focus:outline-none focus:border-ide-accent"
+            >
+              <option value="2">2s</option>
+              <option value="3" selected>3s</option>
+              <option value="5">5s</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <div class="hidden md:flex items-center gap-2 text-[11px]">
+            <span id="gateway-badge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-zinc-800 border border-zinc-700 text-zinc-400">
+              <span class="w-1.5 h-1.5 rounded-full bg-zinc-500"></span>
+              Gateway
+            </span>
+            <span id="ws-badge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-zinc-800 border border-zinc-700 text-zinc-400">
+              <span class="w-1.5 h-1.5 rounded-full bg-zinc-500"></span>
+              WS
+            </span>
+          </div>
+
+          <button
+            id="run-btn"
+            type="button"
+            class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 disabled:bg-zinc-700 disabled:text-zinc-400 text-white text-xs font-semibold transition-colors shadow-sm"
+            title="Run code (Ctrl+Enter)"
+          >
+            <svg id="run-icon" class="w-3.5 h-3.5 fill-current" viewBox="0 0 16 16">
+              <path d="M4 2.5l9 5.5-9 5.5V2.5z" />
+            </svg>
+            <span id="run-label">Run</span>
+            <kbd class="hidden sm:inline text-[10px] opacity-75 font-normal bg-black/20 px-1 rounded">Ctrl+↵</kbd>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Workspace -->
+      <div class="flex-1 flex min-h-0">
+        <!-- Left Sidebar: Template Explorer -->
+        <aside class="w-60 shrink-0 bg-ide-sidebar border-r border-ide-border flex flex-col min-h-0">
+          <div class="h-9 px-3 flex items-center justify-between border-b border-ide-border">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Templates</span>
+            <span id="template-count" class="text-[10px] text-zinc-500">0</span>
+          </div>
+          <div id="template-list" class="flex-1 overflow-y-auto p-2 space-y-1"></div>
+          <div class="p-2.5 border-t border-ide-border text-[10px] text-zinc-500 leading-relaxed">
+            Sandbox limits: <span class="text-zinc-300">0.5 CPU · 128MB RAM · no-net</span>
+          </div>
+        </aside>
+
+        <!-- Center + Bottom Split -->
+        <div class="flex-1 flex flex-col min-w-0 min-h-0">
+          <!-- Editors Split Row -->
+          <div class="flex-1 flex min-h-0 border-b border-ide-border">
+            <!-- Primary Code Editor -->
+            <section class="flex-1 flex flex-col min-w-0 min-h-0">
+              <div class="h-9 bg-ide-sidebar border-b border-ide-border px-3 flex items-center justify-between">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span id="active-filename" class="text-xs font-mono text-zinc-200 truncate">vip_discount.rule.rkt</span>
+                  <span id="active-lang-pill" class="text-[10px] px-1.5 py-0.5 rounded bg-ide-accent/20 text-sky-300 border border-ide-accent/40 uppercase font-medium">
+                    DSL
+                  </span>
+                </div>
+                <span class="text-[10px] text-zinc-500 hidden lg:inline">Monaco Editor</span>
+              </div>
+              <div id="code-editor" class="flex-1 min-h-0 select-text"></div>
+            </section>
+
+            <!-- Secondary Context / Stdin Editor -->
+            <section class="w-[34%] min-w-[260px] max-w-[480px] border-l border-ide-border flex flex-col min-h-0 bg-ide-bg">
+              <div class="h-9 bg-ide-sidebar border-b border-ide-border px-3 flex items-center justify-between">
+                <span id="context-panel-title" class="text-xs font-medium text-zinc-300">JSON Context</span>
+                <button
+                  id="format-context-btn"
+                  type="button"
+                  class="text-[10px] px-2 py-0.5 rounded bg-zinc-700 hover:bg-zinc-600 text-zinc-200 transition-colors"
+                >
+                  Format JSON
+                </button>
+              </div>
+              <div id="context-error" class="hidden px-3 py-1.5 bg-red-950/80 border-b border-red-800/60 text-[11px] text-red-300 font-mono"></div>
+              <div id="context-editor" class="flex-1 min-h-0 select-text"></div>
+            </section>
+          </div>
+
+          <!-- Bottom Terminal Panel -->
+          <section class="h-56 shrink-0 bg-ide-panel flex flex-col min-h-0">
+            <div class="h-8 bg-ide-sidebar border-b border-ide-border px-3 flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-zinc-300">Terminal</span>
+                <span id="exec-meta" class="text-[11px] text-zinc-400 font-mono">Ready</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span id="mode-badge" class="hidden text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 text-zinc-300 font-mono"></span>
+                <button
+                  id="clear-term-btn"
+                  type="button"
+                  class="text-[10px] px-2 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700 transition-colors"
+                >
+                  Clear
+                </button>
+              </div>
+            </div>
+            <div id="terminal-container" class="flex-1 min-h-0 p-1 overflow-hidden select-text"></div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

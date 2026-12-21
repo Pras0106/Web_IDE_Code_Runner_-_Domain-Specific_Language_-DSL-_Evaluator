@@ -1,0 +1,45 @@
+# Rust
+executor-rust/target/
+**/target/
+Cargo.lock
+
+# Node / Vite / Frontend
+web-ide-js/node_modules/
+web-ide-js/dist/
+**/node_modules/
+**/dist/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Go
+gateway-go/gateway-go
+gateway-go/bin/
+*.test
+*.out
+
+# Racket
+dsl-engine-racket/compiled/
+**/compiled/
+*.zo
+*.dep
+*.bak
+*.rkt~
+
+# Sandbox temp files & logs
+/tmp/ide-sandbox-*
+*.tmp
+*.log
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# OS / Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
